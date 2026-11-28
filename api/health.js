@@ -1,0 +1,33 @@
+// GET /api/health — 설정 점검용. 비밀 값은 절대 내보내지 않고, 있는지·모양이 맞는지·실제로 통하는지만 알려 준다.
+import Anthropic from "@anthropic-ai/sdk";
+import { supabaseEnv } from "./config.js";
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  const raw = process.env.ANTHROPIC_API_KEY || "";
+  const key = raw.trim();
+  const model = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
+  const ai = {
+    키_있음: !!key,
+    키_모양: !key ? "없음" : /^sk-ant-api\d\d-/.test(key) ? "정상(sk-ant-api…)" : "API 키 모양이 아님 (" + key.slice(0, 10).replace(/[^\w-]/g, "?") + "…)",
+    앞뒤_공백: raw !== key,
+    모델: model,
+  };
+  if (key) {
+    try {
+      const m = await new Anthropic({ apiKey: key, maxRetries: 0, timeout: 8000 }).models.retrieve(model);
+      ai.연결_확인 = "성공 (" + (m.display_name || m.id) + ")";
+    } catch (e) {
+      ai.연결_확인 = e instanceof Anthropic.AuthenticationError ? "실패: 키가 틀렸거나 삭제됨 (401)"
+        : e instanceof Anthropic.PermissionDeniedError ? "실패: 권한 없음 (403)"
+        : e instanceof Anthropic.NotFoundError ? "실패: 모델 이름이 틀림 (404)"
+        : "실패: " + (e?.status || e?.name || "알 수 없음");
+    }
+  }
+  const sb = supabaseEnv();
+  res.status(200).json({
+    AI: ai,
+    로그인: { 주소: sb.url || "없음", 키_길이: sb.key.length, 버튼: (process.env.LOGIN_PROVIDERS || "google") },
+    하루_AI_횟수: Number(process.env.AI_DAILY_LIMIT) || 20,
+  });
+}
