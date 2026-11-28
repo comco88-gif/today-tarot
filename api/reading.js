@@ -7,8 +7,8 @@ import { validate, buildPrompt } from "./_lib.js";
 import { supabaseEnv } from "./config.js";
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
-const FIRST_TEXT_MS = 20000;   // 이 시간 안에 첫 글자가 안 오면 "AI가 바빠요"
-const TOTAL_MS = 55000;        // 전체 제한 (vercel.json maxDuration 60초 안쪽)
+const FIRST_TEXT_MS = 45000;   // 이 시간 안에 첫 글자가 안 오면 "AI가 바빠요" (먼저 생각하고 쓰기 시작하므로 여유를 둔다)
+const TOTAL_MS = 85000;        // 전체 제한 (vercel.json maxDuration 90초 안쪽)
 
 // 로그인(Supabase)은 필수: 로그인한 사람만, 하루 AI_DAILY_LIMIT번까지 풀이를 받는다.
 const { url: SB_URL, key: SB_KEY } = supabaseEnv();
@@ -66,9 +66,10 @@ export default async function handler(req, res) {
 
   const stream = client.beta.messages.stream({
     model: MODEL,
-    max_tokens: 4096,
-    // 짧은 글쓰기라 생각(thinking)은 끄고 바로 쓴다: 빠르고 저렴하다.
-    thinking: { type: "between_tools" },
+    max_tokens: 16000,
+    // 쓰기 전에 고민·카드·자리를 엮어 생각하게 한다(적응형 thinking). medium: 품질과 속도의 균형.
+    thinking: { type: "adaptive" },
+    output_config: { effort: "medium" },
     // 안전 분류기가 거절하면 서버에서 다른 모델로 한 번 더 시도한다.
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
