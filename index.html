@@ -267,6 +267,7 @@ dialog dd.hot{color:var(--ivory);font-weight:600}
 .gate-box p{color:var(--muted);font-size:.9rem;margin:0 0 8px}
 .login-btns .btn{width:100%;margin-top:10px;min-height:50px;font-size:.95rem}
 .consent{font-size:.76rem!important;margin-top:18px!important}
+.diag{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.4);border:1px solid var(--glass-line);color:#cfe3ff;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;text-align:left;white-space:pre-wrap;word-break:break-all}
 
 @media (prefers-reduced-motion: reduce){
   *{animation:none!important;transition-duration:.01s!important}
@@ -349,6 +350,7 @@ dialog dd.hot{color:var(--ivory);font-weight:600}
     </div>
     <p class="hint" id="gateMsg" role="status">로그인 상태를 확인하고 있어요…</p>
     <button class="btn" id="gateRetry" hidden onclick="location.reload()">다시 시도</button>
+    <pre class="diag" id="diag" hidden></pre>
     <p class="consent">로그인하면 <a href="terms.html">이용약관</a>과 <a href="privacy.html">개인정보처리방침</a>에 동의하는 것으로 봐요. 만 14세 이상만 이용할 수 있어요.</p>
   </div>
 </div>
@@ -824,10 +826,15 @@ function renderAccount(){const a=$("acctInfo"),b=$("logoutBtn");if(!a)return;
   if(AUTH.user){a.textContent=userName(AUTH.user)+(prov?" ("+prov+")":"")+" 계정으로 로그인했어요. 기록이 계정에 저장돼요.";b.hidden=false;$("deleteBtn").hidden=false}
   else{a.textContent=IN_CLAUDE?"미리보기에서는 로그인 없이 이 기기에만 저장돼요.":"로그인 설정 전이라 기록이 이 기기에만 저장돼요.";b.hidden=true;$("deleteBtn").hidden=true}}
 async function authToken(){if(!AUTH.client)return null;try{const {data}=await AUTH.client.auth.getSession();return data.session?data.session.access_token:null}catch(e){return null}}
+// 로그인 진단: 주소 끝에 ?debug=1 을 붙이면 로그인 화면에 상태를 보여 준다 (키 전체는 절대 보여 주지 않음)
+const DEBUG=/[?&]debug=1/.test(location.search);
+function diag(line){if(!DEBUG)return;const el=$("diag");el.hidden=false;el.textContent+=(el.textContent?"\n":"")+line}
 async function initAuth(){
   if(IN_CLAUDE){readings=store.get(RKEY,{});return ready()}
   // 로그인은 필수: 설정을 못 읽으면 앱을 열지 않고 이유를 보여 준다
   let cfg=null;try{const r=await fetch("api/config",{cache:"no-store"});if(r.ok)cfg=await r.json()}catch(e){}
+  diag("config: "+(cfg?JSON.stringify({url:cfg.url,key:cfg.key?cfg.key.slice(0,15)+"…":null,providers:cfg.providers,error:cfg.error,missing:cfg.missing}):"불러오지 못함"));
+  diag("supabase 라이브러리: "+(window.supabase?"OK":"없음")+" · 저장소: "+(()=>{try{localStorage.setItem("_t","1");localStorage.removeItem("_t");return "OK"}catch(e){return "막힘"}})());
   if(!cfg)return showGate("서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.",true);
   if(!cfg.url||!cfg.key)return showGate("로그인을 준비하고 있어요. 잠시 후 다시 시도해 주세요. (설정 코드: "+(cfg.error||"config")+(cfg.missing?" · "+cfg.missing.join(", "):"")+")",true);
   if(!window.supabase)return showGate("로그인 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.");
@@ -837,6 +844,7 @@ async function initAuth(){
   // 구글에서 돌아올 때 오류가 있으면 주소에 담겨 온다: 그대로 보여 줘서 원인을 알 수 있게
   const qs=new URLSearchParams(location.search+"&"+location.hash.replace(/^#/,""));const oerr=qs.get("error_description")||qs.get("error");
   let session=null,serr=null;try{const r=await AUTH.client.auth.getSession();session=r.data.session;serr=r.error}catch(e){serr=e}
+  diag("세션: "+(session?"있음":"없음")+(serr?" · 오류 "+(serr.message||serr):"")+(oerr?" · 돌아온 오류 "+oerr:""));
   if(session)return startSession(session.user);
   if(oerr||serr){try{const u=new URL(location.href);["error","error_code","error_description","code"].forEach(k=>u.searchParams.delete(k));u.hash="";history.replaceState(null,"",u)}catch(e){}}
   showGate(oerr?"로그인하지 못했어요: "+oerr:serr?"로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.":"");
@@ -870,9 +878,11 @@ async function signIn(provider,label){const m=$("gateMsg");m.textContent=label+"
       AUTH.client.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname+location.search,skipBrowserRedirect:true}}),
       new Promise((_,j)=>setTimeout(()=>j(new Error("응답이 없어요 (timeout)")),10000))]);
     if(r.error)throw r.error;const url=r.data&&r.data.url;if(!url)throw new Error("로그인 주소를 받지 못했어요 (no_url)");
+    try{const u=new URL(url);diag("이동할 주소: "+u.origin+u.pathname+" · provider="+u.searchParams.get("provider")+" · redirect_to="+u.searchParams.get("redirect_to"))}catch(e){}
+    if(DEBUG&&!confirm("진단 모드: 위 주소로 이동할까요?"))return;
     location.assign(url);
     setTimeout(()=>{btns.forEach(b=>b.disabled=false);m.innerHTML=`로그인 창이 열리지 않으면 <a href="${esc(url)}">여기를 눌러 주세요</a>.`},4000)
-  }catch(e){btns.forEach(b=>b.disabled=false);m.textContent="로그인을 시작하지 못했어요: "+((e&&(e.message||e.name))||String(e))}}
+  }catch(e){btns.forEach(b=>b.disabled=false);m.textContent="로그인을 시작하지 못했어요: "+((e&&(e.message||e.name))||String(e));diag("로그인 시작 오류: "+((e&&(e.stack||e.message))||String(e)).slice(0,300))}}
 $("googleBtn").onclick=()=>signIn("google","Google");
 $("kakaoBtn").onclick=()=>signIn("kakao","카카오");
 $("logoutBtn").onclick=async()=>{clearTimeout(AUTH.timer);const ok=await cloudPush();
