@@ -862,9 +862,17 @@ async function cloudPush(){
   if(error){setSync("기록을 저장하지 못했어요. 인터넷이 연결되면 다시 저장할게요.");return false}
   if(AUTH.user&&AUTH.user.id===uid)Object.assign(AUTH.synced,js);setSync("");return true}
 addEventListener("online",cloudSave);
-async function signIn(provider,label){$("gateMsg").textContent=label+"(으)로 이동하고 있어요…";
-  const {error}=await AUTH.client.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname+location.search}});
-  if(error)$("gateMsg").textContent="로그인을 시작하지 못했어요: "+(error.message||"잠시 후 다시 시도해 주세요.")}
+// 로그인 주소를 먼저 받아서 직접 이동한다. 어디서 막혀도 이유를 화면에 보여 준다.
+async function signIn(provider,label){const m=$("gateMsg");m.textContent=label+"(으)로 이동하고 있어요…";
+  const btns=[$("googleBtn"),$("kakaoBtn")];btns.forEach(b=>b.disabled=true);
+  try{
+    const r=await Promise.race([
+      AUTH.client.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname+location.search,skipBrowserRedirect:true}}),
+      new Promise((_,j)=>setTimeout(()=>j(new Error("응답이 없어요 (timeout)")),10000))]);
+    if(r.error)throw r.error;const url=r.data&&r.data.url;if(!url)throw new Error("로그인 주소를 받지 못했어요 (no_url)");
+    location.assign(url);
+    setTimeout(()=>{btns.forEach(b=>b.disabled=false);m.innerHTML=`로그인 창이 열리지 않으면 <a href="${esc(url)}">여기를 눌러 주세요</a>.`},4000)
+  }catch(e){btns.forEach(b=>b.disabled=false);m.textContent="로그인을 시작하지 못했어요: "+((e&&(e.message||e.name))||String(e))}}
 $("googleBtn").onclick=()=>signIn("google","Google");
 $("kakaoBtn").onclick=()=>signIn("kakao","카카오");
 $("logoutBtn").onclick=async()=>{clearTimeout(AUTH.timer);const ok=await cloudPush();
