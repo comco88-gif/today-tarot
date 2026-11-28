@@ -795,8 +795,8 @@ async function showReading(rec){
       const rb=$("retryAi");if(rb)rb.onclick=()=>showReading(rec);return}
     if(c==="login"||c===401){showGate("로그인이 만료됐어요. 다시 로그인해 주세요.");return}
     if(c==="login_unavailable"){fallback(" (AI 풀이 준비 중이라 기본 풀이로 보여드려요)");return}
-    if(c==="no_key"||c===404||c==="no_ai"||c==="not_granted")aiOff=true;
-    fallback(c==="no_key"?" (AI 연결을 준비하고 있어 기본 풀이로 보여드려요)":c==="daily_limit"?" (오늘 AI 풀이 횟수를 다 써서 기본 풀이로 보여드려요)":c==="rate_limited"||c===429?" (오늘 AI 풀이 한도를 넘어 기본 풀이로 보여드려요)":" (AI 연결에 문제가 있어 기본 풀이로 보여드려요"+(c?" · "+c:"")+")")}
+    if(c==="no_key"||c==="bad_key"||c==="no_access"||c==="no_model"||c===404||c==="no_ai"||c==="not_granted")aiOff=true;
+    fallback(c==="no_key"?" (AI 연결을 준비하고 있어 기본 풀이로 보여드려요 · no_key)":c==="bad_key"?" (AI 키 확인이 필요해 기본 풀이로 보여드려요 · bad_key)":c==="no_access"||c==="no_model"?" (AI 설정 확인이 필요해 기본 풀이로 보여드려요 · "+c+")":c==="daily_limit"?" (오늘 AI 풀이 횟수를 다 써서 기본 풀이로 보여드려요)":c==="rate_limited"||c===429?" (오늘 AI 풀이 한도를 넘어 기본 풀이로 보여드려요)":" (AI 연결에 문제가 있어 기본 풀이로 보여드려요"+(c?" · "+c:"")+")")}
 }
 function wireActions(rec){
   const b=$("shareBtn");if(b)b.onclick=async()=>{b.disabled=true;const o=b.textContent;b.textContent="이미지 만드는 중…";try{b.textContent=await saveFile(await makeImage(rec),`tarot-${rec.date}.png`)}catch(e){b.textContent=e&&(e.name==="AbortError"||e.code==="declined")?"취소했어요":"저장하지 못했어요"}setTimeout(()=>{b.textContent=o;b.disabled=false},2200)};

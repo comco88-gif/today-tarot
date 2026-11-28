@@ -39,14 +39,16 @@ async function checkLogin(req) {
 const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ maxRetries: 1 }) : null;
 
 function errorCode(e) {
-  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return "no_key";
+  if (e instanceof Anthropic.AuthenticationError) return "bad_key";     // 키가 틀렸거나 지워짐 (sk-ant-api03-… 이어야 함)
+  if (e instanceof Anthropic.PermissionDeniedError) return "no_access"; // 키는 맞지만 이 모델·기능 권한이 없음
+  if (e instanceof Anthropic.NotFoundError) return "no_model";          // CLAUDE_MODEL 이름이 틀림
   if (e instanceof Anthropic.RateLimitError) return "rate_limited";
   if (e instanceof Anthropic.InternalServerError) return "busy"; // 500·503·529(과부하)
   if (e instanceof Anthropic.APIUserAbortError || e instanceof Anthropic.APIConnectionTimeoutError) return "timeout";
   if (e instanceof Anthropic.APIError && e.status === 402) return "rate_limited"; // 크레딧 부족
   return "ai_error";
 }
-const STATUS = { login_unavailable: 503, login: 401, daily_limit: 429, no_key: 503, rate_limited: 429, busy: 503, timeout: 504, ai_error: 502, refused: 502, empty: 502 };
+const STATUS = { bad_key: 503, no_access: 503, no_model: 503, login_unavailable: 503, login: 401, daily_limit: 429, no_key: 503, rate_limited: 429, busy: 503, timeout: 504, ai_error: 502, refused: 502, empty: 502 };
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
