@@ -4,13 +4,13 @@
 
 ## 수정할 때 지킬 규칙
 1. **카드 데이터·유형·위치 설명·카드 조합은 두 곳에 있다**: `index.html`의 `<script>` 앞부분(`CARDS`, `TOPICS`, `POS`, `COMBOS`, `NO_CARDS`, `validate`, `buildPrompt` 등)과 `api/_lib.js`. 하나를 고치면 반드시 다른 쪽도 똑같이 고친다.
-2. **화면을 바꾸면 `sw.js`의 캐시 버전(현재 `tarot-v12`)을 올린다** (tarot-v5, v6 …). index.html·카드 이미지·폰트·아이콘 변경 모두 해당.
+2. **화면을 바꾸면 `sw.js`의 캐시 버전(현재 `tarot-v13`)을 올린다** (tarot-v5, v6 …). index.html·카드 이미지·폰트·아이콘 변경 모두 해당.
 3. **API 키는 절대 코드나 저장소에 넣지 않는다.** `ANTHROPIC_API_KEY`는 Vercel 환경변수로만 쓴다. Supabase는 공개용 anon(publishable) 키만 쓰고 service_role(secret) 키는 절대 쓰지 않는다. `.env` 파일은 커밋하지 않는다(.gitignore에 있음).
 4. **카드 그림은 두 덱만 쓴다.** `cards/`는 1909년 라이더-웨이트 원판(퍼블릭 도메인), `cards-char/`는 그 원판을 바탕으로 Gemini로 새로 그린 캐릭터 덱(앱에 보이는 그림). 이후 재채색판·현대 복각판 등 저작권이 있을 수 있는 그림은 쓰지 않는다.
 
 ## 확인 방법
 - `node -e "import('./api/_lib.js').then(m=>console.log(m.CARDS.length))"` → 78
-- 배포 후: `/`, `/cards/00.jpg`, `/manifest.webmanifest`가 200, `/api/reading`에 POST하면 NDJSON 줄(`{"t":…}` … `{"done":true}`)이 온다.
+- 배포 후: `/`, `/cards-char/00.webp`, `/og.jpg`, `/manifest.webmanifest`가 200, `/api/reading`에 POST하면 NDJSON 줄(`{"t":…}` … `{"done":true}`)이 온다.
 
 ## 화면 구조 (Astral Sanctuary, 단일 화면)
 - 탭·페이지 없이 한 화면(100dvh, 페이지 스크롤 없음). 단계: 질문(하단 독) → 길게 눌러 섞기 → 3D 아치에서 카드 고르기 → 뒤집기 → 슬라이드업 풀이 시트.
@@ -22,6 +22,10 @@
 - 앱은 `cards-char/NN.webp`(560×960, 7:12)만 쓴다. 원판 선택 기능은 없다(원판 `cards/*.jpg`는 생성 참고용으로만 남겨 둔다).
 - 다시 만들기: `NODE_USE_ENV_PROXY=1 node tools/gen-cards.mjs 5,17 --force` → `python3 tools/build-char-webp.py`. 키는 클라우드 환경 네트워크 시크릿(x-goog-api-key, generativelanguage.googleapis.com) 또는 `GEMINI_API_KEY`. 생성 PNG 원본은 저장소에 넣지 않는다(.gitignore).
 - 화풍 기준은 `tools/char-anchor-00.png`, 프롬프트는 `tools/char-prompts.json`(아래 제목 띠 문구 포함).
+
+## 배포·공유
+- `.vercelignore`로 `tools/`, `supabase/`, `cards/`(원판, 생성 참고용), `CLAUDE.md`, `README.md`는 사이트에 올리지 않는다. 앱이 새로 쓰는 파일은 여기에 넣지 말 것.
+- 공유 미리보기는 `index.html`의 og 태그와 `og.jpg`(1200×630). 도메인을 바꾸면 og 태그의 주소도 바꾼다.
 
 ## AI 연결
 - `api/reading.js`가 공식 SDK `@anthropic-ai/sdk`로 Claude를 부른다. 모델은 환경변수 `CLAUDE_MODEL`(기본 `claude-sonnet-5-5`).
