@@ -1,13 +1,18 @@
-// GET /api/config — 브라우저가 로그인(Supabase)에 쓸 공개 설정을 준다.
-// SUPABASE_URL과 SUPABASE_ANON_KEY(또는 publishable key)는 공개용 값이라 페이지에 나가도 된다.
-// service_role(secret) 키는 절대 여기에 넣지 말 것.
+// GET /api/config — 브라우저가 로그인(Supabase)에 쓸 공개 설정을 준다. 로그인은 필수라, 설정이 없으면 앱이 로그인 준비 안내를 띄운다.
+// 주소와 공개용 키(anon 또는 publishable)는 페이지에 나가도 되는 값이다. service_role / secret 키는 절대 쓰지 말 것.
+// Supabase 연결 화면이 보여 주는 NEXT_PUBLIC_… 이름으로 넣어도 읽는다.
 // LOGIN_PROVIDERS: 보여줄 로그인 버튼 (쉼표로 구분, 기본 "google"). 예: "google,kakao"
 const KNOWN = ["google", "kakao"];
+export const supabaseEnv = () => ({
+  url: (() => { const v = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim(); try { return v ? new URL(v).origin : ""; } catch { return "bad"; } })(), // 뒤에 /rest/v1 등이 붙어도 주소만 쓴다
+  key: (process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim(),
+});
 export default function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  const url = process.env.SUPABASE_URL || "";
-  const key = process.env.SUPABASE_ANON_KEY || "";
-  if (!url || !key) return res.status(200).json({});
+  const { url, key } = supabaseEnv();
+  if (!url || !key) return res.status(200).json({ error: "not_configured", missing: [!url && "SUPABASE_URL", !key && "SUPABASE_ANON_KEY"].filter(Boolean) });
+  if (!/^https?:\/\//.test(url)) return res.status(200).json({ error: "bad_url" });
+  if (/^sb_secret_/.test(key) || /service_role/.test(key)) return res.status(200).json({ error: "secret_key" }); // 비밀 키를 잘못 넣은 경우 내보내지 않는다
   const providers = (process.env.LOGIN_PROVIDERS || "google").split(",").map(s => s.trim().toLowerCase()).filter(p => KNOWN.includes(p));
   res.status(200).json({ url, key, providers: providers.length ? providers : ["google"] });
 }

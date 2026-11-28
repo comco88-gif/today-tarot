@@ -4,19 +4,19 @@
 // 도중에 실패하면 {"error":"코드"}. 시작 전에 실패하면 일반 JSON {"error":"코드"} + 상태 코드.
 import Anthropic from "@anthropic-ai/sdk";
 import { validate, buildPrompt } from "./_lib.js";
+import { supabaseEnv } from "./config.js";
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 const FIRST_TEXT_MS = 20000;   // 이 시간 안에 첫 글자가 안 오면 "AI가 바빠요"
 const TOTAL_MS = 55000;        // 전체 제한 (vercel.json maxDuration 60초 안쪽)
 
-// 로그인(Supabase): 두 값이 있으면 로그인한 사람만, 하루 AI_DAILY_LIMIT번까지 풀이를 받는다.
-const SB_URL = process.env.SUPABASE_URL;
-const SB_KEY = process.env.SUPABASE_ANON_KEY;
+// 로그인(Supabase)은 필수: 로그인한 사람만, 하루 AI_DAILY_LIMIT번까지 풀이를 받는다.
+const { url: SB_URL, key: SB_KEY } = supabaseEnv();
 const DAILY = Number(process.env.AI_DAILY_LIMIT) || 20;
 
 // 로그인 확인 + 오늘 횟수 1 올리기를 한 번에(supabase/schema.sql의 use_ai_quota). 문제없으면 null.
 async function checkLogin(req) {
-  if (!SB_URL || !SB_KEY) return null; // 로그인 설정 전에는 열어 둔다
+  if (!SB_URL || !SB_KEY) return "login_unavailable"; // 설정이 없으면 막는다 (로그인 필수)
   const auth = req.headers?.authorization || "";
   if (!/^Bearer \S+$/.test(auth)) return "login";
   try {
@@ -46,7 +46,7 @@ function errorCode(e) {
   if (e instanceof Anthropic.APIError && e.status === 402) return "rate_limited"; // 크레딧 부족
   return "ai_error";
 }
-const STATUS = { login: 401, daily_limit: 429, no_key: 503, rate_limited: 429, busy: 503, timeout: 504, ai_error: 502, refused: 502, empty: 502 };
+const STATUS = { login_unavailable: 503, login: 401, daily_limit: 429, no_key: 503, rate_limited: 429, busy: 503, timeout: 504, ai_error: 502, refused: 502, empty: 502 };
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
