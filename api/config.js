@@ -19,6 +19,7 @@ export default function handler(req, res) {
   const { url, key } = supabaseEnv();
   if (!url || !key) return res.status(200).json({ error: "not_configured", missing: [!url && "SUPABASE_URL", !key && "SUPABASE_ANON_KEY"].filter(Boolean) });
   if (!/^https?:\/\//.test(url)) return res.status(200).json({ error: "bad_url" });
+  if (key.length < 30) return res.status(200).json({ error: "short_key", length: key.length }); // 키가 잘려 있음(예: 가려진 ●●● 부분을 복사함)
   if (/^sb_secret_/.test(key) || /service_role/.test(key)) return res.status(200).json({ error: "secret_key" }); // 비밀 키를 잘못 넣은 경우 내보내지 않는다
   const providers = (process.env.LOGIN_PROVIDERS || "google").split(",").map(s => s.trim().toLowerCase()).filter(p => KNOWN.includes(p));
   res.status(200).json({ url, key, providers: providers.length ? providers : ["google"] });

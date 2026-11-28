@@ -836,6 +836,7 @@ async function initAuth(){
   diag("config: "+(cfg?JSON.stringify({url:cfg.url,key:cfg.key?cfg.key.slice(0,15)+"…"+cfg.key.slice(-4)+" ("+cfg.key.length+"자)":null,providers:cfg.providers,error:cfg.error,missing:cfg.missing}):"불러오지 못함"));
   diag("supabase 라이브러리: "+(window.supabase?"OK":"없음")+" · 저장소: "+(()=>{try{localStorage.setItem("_t","1");localStorage.removeItem("_t");return "OK"}catch(e){return "막힘"}})());
   if(!cfg)return showGate("서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.",true);
+  if(cfg.error==="short_key")return showGate("로그인 설정의 Supabase 키가 잘려 있어요("+cfg.length+"자). Vercel에 Publishable key 전체를 다시 넣어 주세요.",true);
   if(!cfg.url||!cfg.key)return showGate("로그인을 준비하고 있어요. 잠시 후 다시 시도해 주세요. (설정 코드: "+(cfg.error||"config")+(cfg.missing?" · "+cfg.missing.join(", "):"")+")",true);
   if(!window.supabase)return showGate("로그인 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.");
   AUTH.providers=Array.isArray(cfg.providers)&&cfg.providers.length?cfg.providers:["google"];
