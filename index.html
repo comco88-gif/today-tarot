@@ -833,7 +833,7 @@ async function initAuth(){
   if(IN_CLAUDE){readings=store.get(RKEY,{});return ready()}
   // 로그인은 필수: 설정을 못 읽으면 앱을 열지 않고 이유를 보여 준다
   let cfg=null;try{const r=await fetch("api/config",{cache:"no-store"});if(r.ok)cfg=await r.json()}catch(e){}
-  diag("config: "+(cfg?JSON.stringify({url:cfg.url,key:cfg.key?cfg.key.slice(0,15)+"…":null,providers:cfg.providers,error:cfg.error,missing:cfg.missing}):"불러오지 못함"));
+  diag("config: "+(cfg?JSON.stringify({url:cfg.url,key:cfg.key?cfg.key.slice(0,15)+"…"+cfg.key.slice(-4)+" ("+cfg.key.length+"자)":null,providers:cfg.providers,error:cfg.error,missing:cfg.missing}):"불러오지 못함"));
   diag("supabase 라이브러리: "+(window.supabase?"OK":"없음")+" · 저장소: "+(()=>{try{localStorage.setItem("_t","1");localStorage.removeItem("_t");return "OK"}catch(e){return "막힘"}})());
   if(!cfg)return showGate("서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.",true);
   if(!cfg.url||!cfg.key)return showGate("로그인을 준비하고 있어요. 잠시 후 다시 시도해 주세요. (설정 코드: "+(cfg.error||"config")+(cfg.missing?" · "+cfg.missing.join(", "):"")+")",true);

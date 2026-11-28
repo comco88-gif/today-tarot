@@ -8,7 +8,12 @@ export const supabaseEnv = () => ({
   key: cleanKey(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""),
 });
 // 복사할 때 딸려 온 보이지 않는 문자(공백·제로폭 문자·따옴표 등)를 뺀다. 키는 ASCII라 이런 문자가 있으면 브라우저가 헤더로 못 보낸다.
-function cleanKey(v) { return String(v).replace(/[^\x21-\x7E]/g, "").replace(/^["'`]+|["'`]+$/g, ""); }
+// 키 앞뒤에 이름표·괄호 같은 글이 붙어 있어도 키 모양(sb_publishable_… 또는 eyJ…로 시작하는 anon 키)만 골라낸다.
+function cleanKey(v) {
+  const s = String(v).replace(/[^\x21-\x7E]/g, "");
+  const m = s.match(/sb_publishable_[A-Za-z0-9_-]+|sb_secret_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/);
+  return m ? m[0] : s.replace(/^["'`]+|["'`]+$/g, "");
+}
 export default function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const { url, key } = supabaseEnv();
