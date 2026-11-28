@@ -5,8 +5,10 @@
 const KNOWN = ["google", "kakao"];
 export const supabaseEnv = () => ({
   url: (() => { const v = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim(); try { return v ? new URL(v).origin : ""; } catch { return "bad"; } })(), // 뒤에 /rest/v1 등이 붙어도 주소만 쓴다
-  key: (process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim(),
+  key: cleanKey(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""),
 });
+// 복사할 때 딸려 온 보이지 않는 문자(공백·제로폭 문자·따옴표 등)를 뺀다. 키는 ASCII라 이런 문자가 있으면 브라우저가 헤더로 못 보낸다.
+function cleanKey(v) { return String(v).replace(/[^\x21-\x7E]/g, "").replace(/^["'`]+|["'`]+$/g, ""); }
 export default function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const { url, key } = supabaseEnv();
