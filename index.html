@@ -841,13 +841,24 @@ async function initAuth(){
   AUTH.providers=Array.isArray(cfg.providers)&&cfg.providers.length?cfg.providers:["google"];
   AUTH.client=window.supabase.createClient(cfg.url,cfg.key,{auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   AUTH.client.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&AUTH.user){AUTH.user=null;APP_READY=false;readings={};route();showGate("")}});
-  // 구글에서 돌아올 때 오류가 있으면 주소에 담겨 온다: 그대로 보여 줘서 원인을 알 수 있게
-  const qs=new URLSearchParams(location.search+"&"+location.hash.replace(/^#/,""));const oerr=qs.get("error_description")||qs.get("error");
+  // 로그인하고 돌아왔을 때: 주소의 code로 세션을 만든다. 실패하면 이유를 그대로 보여 준다
+  const qs=new URLSearchParams(location.search+"&"+location.hash.replace(/^#/,""));
+  const oerr=qs.get("error_description")||qs.get("error"),code=qs.get("code");
+  let tried=null;try{tried=JSON.parse(sessionStorage.getItem("tarot-login-try"))}catch(e){}
+  diag("돌아온 주소: code "+(code?"있음":"없음")+(oerr?" · 오류 "+oerr:"")+(tried?" · 방금 시도: "+tried.p+" ("+Math.round((Date.now()-tried.t)/1000)+"초 전)":""));
+  let ierr=null;try{const ini=await AUTH.client.auth.initialize();ierr=ini&&ini.error}catch(e){ierr=e}
+  if(ierr)diag("초기화 오류: "+(ierr.message||ierr));
   let session=null,serr=null;try{const r=await AUTH.client.auth.getSession();session=r.data.session;serr=r.error}catch(e){serr=e}
-  diag("세션: "+(session?"있음":"없음")+(serr?" · 오류 "+(serr.message||serr):"")+(oerr?" · 돌아온 오류 "+oerr:""));
+  if(!session&&code&&!oerr){ // 자동 처리가 안 됐으면 한 번 더 직접 교환
+    try{const r=await AUTH.client.auth.exchangeCodeForSession(code);session=r.data&&r.data.session;if(r.error)serr=r.error}catch(e){serr=e}
+    diag("직접 교환: "+(session?"성공":"실패"+(serr?" · "+(serr.message||serr):"")));
+  }
+  diag("세션: "+(session?"있음":"없음")+(serr?" · 오류 "+(serr.message||serr):""));
+  try{sessionStorage.removeItem("tarot-login-try")}catch(e){}
   if(session)return startSession(session.user);
-  if(oerr||serr){try{const u=new URL(location.href);["error","error_code","error_description","code"].forEach(k=>u.searchParams.delete(k));u.hash="";history.replaceState(null,"",u)}catch(e){}}
-  showGate(oerr?"로그인하지 못했어요: "+oerr:serr?"로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.":"");
+  if(oerr||code){try{const u=new URL(location.href);["error","error_code","error_description","code","state"].forEach(k=>u.searchParams.delete(k));u.hash="";history.replaceState(null,"",u)}catch(e){}}
+  const why=oerr||(ierr&&(ierr.message||String(ierr)))||(serr&&(serr.message||String(serr)));
+  showGate(why?"로그인을 마치지 못했어요: "+why:tried?"로그인하고 돌아왔지만 계정이 연결되지 않았어요. 한 번 더 시도해 주세요.":"");
 }
 async function startSession(user){
   AUTH.user=user;RKEY="tarot2-readings:"+user.id;AUTH.synced={};AUTH.noSync=false;
@@ -880,6 +891,7 @@ async function signIn(provider,label){const m=$("gateMsg");m.textContent=label+"
     if(r.error)throw r.error;const url=r.data&&r.data.url;if(!url)throw new Error("로그인 주소를 받지 못했어요 (no_url)");
     try{const u=new URL(url);diag("이동할 주소: "+u.origin+u.pathname+" · provider="+u.searchParams.get("provider")+" · redirect_to="+u.searchParams.get("redirect_to"))}catch(e){}
     if(DEBUG&&!confirm("진단 모드: 위 주소로 이동할까요?"))return;
+    try{sessionStorage.setItem("tarot-login-try",JSON.stringify({p:provider,t:Date.now()}))}catch(e){}
     location.assign(url);
     setTimeout(()=>{btns.forEach(b=>b.disabled=false);m.innerHTML=`로그인 창이 열리지 않으면 <a href="${esc(url)}">여기를 눌러 주세요</a>.`},4000)
   }catch(e){btns.forEach(b=>b.disabled=false);m.textContent="로그인을 시작하지 못했어요: "+((e&&(e.message||e.name))||String(e));diag("로그인 시작 오류: "+((e&&(e.stack||e.message))||String(e)).slice(0,300))}}
