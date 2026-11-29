@@ -10,7 +10,7 @@ export default async function handler(req, res) {
   const model = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
   const ai = {
     키_있음: !!key,
-    키_모양: !key ? "없음" : /^sk-ant-api\d\d-/.test(key) ? "정상(sk-ant-api…)" : /^sk-ant-admin/.test(key) ? "관리자(Admin) 키라 풀이에 못 씀 — 일반 API 키가 필요" : "API 키 모양이 아님 (" + key.slice(0, 10).replace(/[^\w-]/g, "?") + "…)",
+    키_모양: !key ? "없음" : /^sk-ant-(api\d\d|usr)-/.test(key) ? "정상(" + key.slice(0, 10) + "…)" : /^sk-ant-admin/.test(key) ? "관리자(Admin) 키라 풀이에 못 씀 — 일반 API 키가 필요" : "API 키 모양이 아님 (" + key.slice(0, 10).replace(/[^\w-]/g, "?") + "…)",
     키_끝_4자리: key ? key.slice(-4) : "",  // Claude Console의 API Keys 목록에 보이는 끝자리와 비교용
     키_길이: key.length,
     다른_ANTHROPIC_변수: Object.keys(process.env).filter(k => /^ANTHROPIC_/.test(k) && k !== "ANTHROPIC_API_KEY"),
