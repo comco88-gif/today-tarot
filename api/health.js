@@ -1,16 +1,17 @@
 // GET /api/health — 설정 점검용. 비밀 값은 절대 내보내지 않고, 있는지·모양이 맞는지·실제로 통하는지만 알려 준다.
 import Anthropic from "@anthropic-ai/sdk";
 import { supabaseEnv } from "./config.js";
+import { anthropicKey } from "./reading.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const raw = process.env.ANTHROPIC_API_KEY || "";
-  const key = raw.trim();
+  const key = anthropicKey();
   const model = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
   const ai = {
     키_있음: !!key,
     키_모양: !key ? "없음" : /^sk-ant-api\d\d-/.test(key) ? "정상(sk-ant-api…)" : "API 키 모양이 아님 (" + key.slice(0, 10).replace(/[^\w-]/g, "?") + "…)",
-    앞뒤_공백: raw !== key,
+    다른_글자_섞임: raw.trim() !== key,
     모델: model,
   };
   if (key) {

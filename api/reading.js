@@ -36,7 +36,10 @@ async function checkLogin(req) {
 }
 
 // 과부하·일시 오류는 SDK가 1번 자동 재시도한다.
-const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ maxRetries: 1 }) : null;
+// 값에 따옴표·공백·"ANTHROPIC_API_KEY=" 같은 글자가 붙어 있어도 키 부분(sk-ant-…)만 쓴다.
+export const anthropicKey = () => { const v = String(process.env.ANTHROPIC_API_KEY || "").replace(/[^\x21-\x7E]/g, ""); const m = v.match(/sk-ant-[A-Za-z0-9]+-[A-Za-z0-9_-]+/); return m ? m[0] : v.replace(/^["'`]+|["'`]+$/g, ""); };
+const API_KEY = anthropicKey();
+const client = API_KEY ? new Anthropic({ apiKey: API_KEY, maxRetries: 1 }) : null;
 
 function errorCode(e) {
   if (e instanceof Anthropic.AuthenticationError) return "bad_key";     // 키가 틀렸거나 지워짐 (sk-ant-api03-… 이어야 함)
