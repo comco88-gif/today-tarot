@@ -12,7 +12,7 @@ const TOTAL_MS = 85000;        // 전체 제한 (vercel.json maxDuration 90초 �
 
 // 로그인(Supabase)은 필수: 로그인한 사람만, 하루 AI_DAILY_LIMIT번까지 풀이를 받는다.
 const { url: SB_URL, key: SB_KEY } = supabaseEnv();
-const DAILY = Number(process.env.AI_DAILY_LIMIT) || 20;
+const DAILY = Number(process.env.AI_DAILY_LIMIT) || 5;
 
 // 로그인 확인 + 오늘 횟수 1 올리기를 한 번에(supabase/schema.sql의 use_ai_quota). 문제없으면 null.
 async function checkLogin(req) {

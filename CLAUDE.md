@@ -41,7 +41,7 @@
 - 기록은 `readings` 표(user_id, key, data)에 계정별로 저장, RLS로 본인만 접근. 브라우저는 `localStorage`의 `tarot2-readings:<사용자ID>`에도 사본을 둔다.
 - 카드 기록이 아닌 것(주간 돌아보기 `~weekly|월요일날짜`)은 key가 `~`로 시작하고 메모리의 `extras`, localStorage `…~x`에 따로 둔다(readings를 도는 코드에 섞이지 않게).
 - ☰ 메뉴 "나의 기록": 연속 기록 배지(3·7·14·30·50·100일), 일기 달력(날짜를 누르면 그날 기록만), 주간 돌아보기, 지난 풀이. 질문 입력칸 아래 주제별 예시(`Q_EX`, ○ 자리를 바로 고치게 선택).
-- `/api/reading`은 Supabase 함수 `use_ai_quota`로 로그인 확인과 하루 횟수(`AI_DAILY_LIMIT`, 기본 20)를 한 번에 확인한다.
+- `/api/reading`은 Supabase 함수 `use_ai_quota`로 로그인 확인과 하루 횟수(`AI_DAILY_LIMIT`, 기본 5 · 풀이·추가 질문·주간 돌아보기 합산. 비용 관리를 위해 테스트 기간엔 낮게 둔다)를 한 번에 확인한다.
 - 회원 탈퇴: 설정 → 회원 탈퇴 → Supabase 함수 `delete_my_account`.
 - 표나 함수를 바꾸면 `supabase/schema.sql`도 같이 고친다(여러 번 실행해도 안전하게).
 - 수집 항목·위탁 업체(Supabase·Vercel·Anthropic·Google·카카오)가 바뀌면 `privacy.html`도 같이 고친다. 카카오 문구는 privacy.html·terms.html·☰ 메뉴 안내에 들어가 있다(카카오 버튼은 `LOGIN_PROVIDERS=google,kakao`일 때만 보인다). 카카오를 빼면 이 문구도 같이 뺀다.

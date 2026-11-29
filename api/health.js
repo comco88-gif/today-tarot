@@ -32,6 +32,6 @@ export default async function handler(req, res) {
   res.status(200).json({
     AI: ai,
     로그인: { 주소: sb.url || "없음", 키_길이: sb.key.length, 버튼: (process.env.LOGIN_PROVIDERS || "google") },
-    하루_AI_횟수: Number(process.env.AI_DAILY_LIMIT) || 20,
+    하루_AI_횟수: Number(process.env.AI_DAILY_LIMIT) || 5,
   });
 }

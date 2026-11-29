@@ -29,7 +29,7 @@
 1. supabase.com에서 프로젝트를 만들고 SQL Editor에서 `supabase/schema.sql`을 실행한다.
 2. Google Cloud Console에서 OAuth 클라이언트(웹)를 만들고, 승인된 리디렉션 URI에 `https://<프로젝트>.supabase.co/auth/v1/callback`을 넣는다.
 3. Supabase → Authentication → Sign In / Providers → Google에 클라이언트 ID·보안 비밀을 넣고 켠다. URL Configuration의 Site URL과 Redirect URLs에 사이트 주소(`https://…vercel.app/**`)를 넣는다.
-4. Vercel 환경변수 `SUPABASE_URL`, `SUPABASE_ANON_KEY`(anon 또는 publishable 키, 공개용) 추가 → 재배포. 선택: `AI_DAILY_LIMIT`(1인 하루 AI 풀이 횟수, 기본 20), `LOGIN_PROVIDERS`(로그인 버튼, 기본 `google`, 카카오까지 쓰면 `google,kakao`).
+4. Vercel 환경변수 `SUPABASE_URL`, `SUPABASE_ANON_KEY`(anon 또는 publishable 키, 공개용) 추가 → 재배포. 선택: `AI_DAILY_LIMIT`(1인 하루 AI 횟수(풀이·추가 질문·주간 돌아보기 합산), 기본 5), `LOGIN_PROVIDERS`(로그인 버튼, 기본 `google`, 카카오까지 쓰면 `google,kakao`).
 5. 카카오(선택): Kakao Developers에서 앱을 만들고 REST API 키·Client Secret을 Supabase → Providers → Kakao에 넣는다. 카카오 로그인 Redirect URI는 Supabase의 Callback URL. 그다음 `LOGIN_PROVIDERS=google,kakao`.
 
 회원 탈퇴는 Supabase 함수 `delete_my_account`가 본인 계정과 기록을 바로 지운다. Google OAuth 동의 화면에는 `/privacy.html`, `/terms.html` 주소를 넣는다.
