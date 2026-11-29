@@ -3,7 +3,7 @@
 // 응답은 NDJSON 스트림: 글이 만들어지는 대로 {"t":"조각"} 줄을 보내고, 끝나면 {"done":true},
 // 도중에 실패하면 {"error":"코드"}. 시작 전에 실패하면 일반 JSON {"error":"코드"} + 상태 코드.
 import Anthropic from "@anthropic-ai/sdk";
-import { validate, buildPrompt } from "./_lib.js";
+import { validate, buildPrompt, validateFollowup, buildFollowupPrompt, validateWeekly, buildWeeklyPrompt } from "./_lib.js";
 import { supabaseEnv } from "./config.js";
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
@@ -60,14 +60,19 @@ export default async function handler(req, res) {
 
   let body = req.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = null; } }
-  const bad = validate(body);
+  // mode: 없으면 카드 풀이, "followup"은 한 가지 더 묻기, "weekly"는 주간 돌아보기. 모두 하루 횟수에 들어간다.
+  const mode = body?.mode || "reading";
+  const bad = mode === "followup" ? validateFollowup(body) : mode === "weekly" ? validateWeekly(body) : mode === "reading" ? validate(body) : "bad mode";
   if (bad) return res.status(400).json({ error: bad });
   const denied = await checkLogin(req);
   if (denied) return res.status(STATUS[denied]).json({ error: denied });
 
-  const rec = { topic: body.topic, type: body.type, question: body.question.trim(), date: body.date,
-    cards: body.cards.map(d => ({ c: d.c, rev: d.rev })) };
-  const { system, user } = buildPrompt(rec);
+  const card = d => ({ c: d.c, rev: d.rev });
+  const base = b => ({ topic: b.topic, type: b.type, question: b.question.trim(), date: b.date, cards: b.cards.map(card) });
+  const { system, user } =
+    mode === "followup" ? buildFollowupPrompt({ ...base(body), reading: body.reading, history: body.history.map(h => ({ q: h.q.trim(), a: h.a })), ask: body.ask.trim() })
+    : mode === "weekly" ? buildWeeklyPrompt({ week: body.week, items: body.items.map(it => ({ ...base(it), memo: (it.memo || "").trim() })) })
+    : buildPrompt(base(body));
 
   const stream = client.beta.messages.stream({
     model: MODEL,
