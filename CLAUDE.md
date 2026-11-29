@@ -4,7 +4,7 @@
 
 ## 수정할 때 지킬 규칙
 1. **카드 데이터·유형·위치 설명·카드 조합은 두 곳에 있다**: `index.html`의 `<script>` 앞부분(`CARDS`, `TOPICS`, `POS`, `COMBOS`, `NO_CARDS`, `validate`, `buildPrompt` 등)과 `api/_lib.js`. 하나를 고치면 반드시 다른 쪽도 똑같이 고친다.
-2. **화면을 바꾸면 `sw.js`의 캐시 버전(현재 `tarot-v27`)을 올린다** (tarot-v5, v6 …). index.html·카드 이미지·폰트·아이콘 변경 모두 해당.
+2. **화면을 바꾸면 `sw.js`의 캐시 버전(현재 `tarot-v28`)을 올린다** (tarot-v5, v6 …). index.html·카드 이미지·폰트·아이콘 변경 모두 해당.
 3. **API 키는 절대 코드나 저장소에 넣지 않는다.** `ANTHROPIC_API_KEY`는 Vercel 환경변수로만 쓴다. Supabase는 공개용 anon(publishable) 키만 쓰고 service_role(secret) 키는 절대 쓰지 않는다. `.env` 파일은 커밋하지 않는다(.gitignore에 있음).
 4. **카드 그림은 두 덱만 쓴다.** `cards/`는 1909년 라이더-웨이트 원판(퍼블릭 도메인), `cards-char/`는 그 원판을 바탕으로 Gemini로 새로 그린 캐릭터 덱(앱에 보이는 그림). 이후 재채색판·현대 복각판 등 저작권이 있을 수 있는 그림은 쓰지 않는다.
 
@@ -38,6 +38,7 @@
 ## 로그인·기록 저장
 - **로그인은 필수.** Supabase + Google·카카오 로그인(버튼은 `LOGIN_PROVIDERS`, 기본 google). 설정(`SUPABASE_URL`·`SUPABASE_ANON_KEY`, 또는 `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)이 없으면 앱을 열지 않고 `#gate`에 이유(설정 코드)를 보여 준다. `/api/reading`도 설정이 없으면 막는다. 로그인 없이 쓰는 모드는 claude.ai 미리보기뿐.
 - 구글에서 오류와 함께 돌아오면(`?error_description=`) 그 내용을 `#gate`에 그대로 보여 준다.
+- 앱 안 브라우저: 카카오톡에서 열면 세션당 한 번 `kakaotalk://web/openExternal`로 Safari/Chrome에 넘긴다(로그인하고 돌아온 `?code=` 주소는 넘기지 않음). 구글은 앱 안 브라우저 로그인을 막으므로(disallowed_useragent) Google 버튼은 안내 후 외부 브라우저로 보낸다. 카카오 로그인은 앱 안에서도 된다.
 - 기록은 `readings` 표(user_id, key, data)에 계정별로 저장, RLS로 본인만 접근. 브라우저는 `localStorage`의 `tarot2-readings:<사용자ID>`에도 사본을 둔다.
 - 카드 기록이 아닌 것(주간 돌아보기 `~weekly|월요일날짜`)은 key가 `~`로 시작하고 메모리의 `extras`, localStorage `…~x`에 따로 둔다(readings를 도는 코드에 섞이지 않게).
 - ☰ 메뉴 "나의 기록": 연속 기록 배지(3·7·14·30·50·100일), 일기 달력(날짜를 누르면 그날 기록만), 주간 돌아보기, 지난 풀이. 질문 입력칸 아래 주제별 예시(`Q_EX`, ○ 자리를 바로 고치게 선택).

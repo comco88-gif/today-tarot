@@ -306,6 +306,9 @@ dialog dd.hot{color:var(--ivory);font-weight:600}
 .gate-box p{color:var(--muted);font-size:.9rem;margin:0 0 8px}
 .login-btns .btn{width:100%;margin-top:10px;min-height:50px;font-size:.95rem}
 .consent{font-size:.76rem!important;margin-top:18px!important}
+.inapp{margin:14px 0 0;padding:12px 14px;border-radius:14px;border:1px solid rgba(226,192,125,.45);background:rgba(226,192,125,.08);text-align:left}
+.inapp p{margin:0;font-size:.84rem;line-height:1.6;color:var(--ivory)}
+.inapp .btn{margin-top:10px;width:100%}
 .diag{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.4);border:1px solid var(--glass-line);color:#cfe3ff;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;text-align:left;white-space:pre-wrap;word-break:break-all}
 
 @media (prefers-reduced-motion: reduce){
@@ -417,6 +420,10 @@ body.kb .dock{bottom:calc(6px + var(--kb,0px))}
     <div class="login-btns">
       <button class="btn kakao" id="kakaoBtn" hidden>카카오로 시작하기</button>
       <button class="btn primary" id="googleBtn" hidden>Google로 시작하기</button>
+    </div>
+    <div class="inapp" id="inappNote" hidden>
+      <p id="inappText"></p>
+      <button class="btn primary" id="inappBtn" hidden></button>
     </div>
     <p class="hint" id="gateMsg" role="status">로그인 상태를 확인하고 있어요…</p>
     <button class="btn" id="gateRetry" hidden onclick="location.reload()">다시 시도</button>
@@ -1145,8 +1152,20 @@ async function authToken(){if(!AUTH.client)return null;try{const {data}=await AU
 // 로그인 진단: 주소 끝에 ?debug=1 을 붙이면 로그인 화면에 상태를 보여 준다 (키 전체는 절대 보여 주지 않음)
 const DEBUG=/[?&]debug=1/.test(location.search);
 function diag(line){if(!DEBUG)return;const el=$("diag");el.hidden=false;el.textContent+=(el.textContent?"\n":"")+line}
+// ---------- 앱 안 브라우저(카카오톡 등) ----------
+// 구글은 앱 안 브라우저에서 로그인을 막고(disallowed_useragent), 화면도 좁다. 카카오톡이면 사파리/크롬으로 넘긴다.
+const UA=navigator.userAgent,IS_IOS=/iPhone|iPad|iPod/i.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+const INAPP=/KAKAOTALK/i.test(UA)?"kakao":/Instagram|FBAN|FBAV|NAVER\(inapp|Line\/|DaumApps|everytimeApp|Whale\/.*inapp/i.test(UA)?"other":"";
+const EXT_NAME=IS_IOS?"Safari":"Chrome";
+function openExternal(){if(INAPP!=="kakao")return false;location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.origin+location.pathname+location.search.replace(/[?&](code|error|error_description|state)=[^&]*/g,"").replace(/^&/,"?"));return true}
+if(INAPP==="kakao"&&!IN_CLAUDE&&!/[?&#](code|error)=/.test(location.search+location.hash)){let tried=null;try{tried=sessionStorage.getItem("tarot-ext")}catch(e){}
+  if(!tried){try{sessionStorage.setItem("tarot-ext","1")}catch(e){}openExternal()}}
+function showInappNote(){if(!INAPP)return;$("inappNote").hidden=false;
+  if(INAPP==="kakao"){$("inappText").textContent=`카카오톡 안에서 열었어요. 화면이 잘리거나 Google 로그인이 막힐 수 있어서 ${EXT_NAME}에서 여는 걸 추천해요. 카카오 로그인은 여기서도 돼요.`;const b=$("inappBtn");b.hidden=false;b.textContent=EXT_NAME+"로 열기";b.onclick=openExternal}
+  else $("inappText").textContent=`앱 안의 브라우저에서 열었어요. Google 로그인은 여기서 막힐 수 있어요. 오른쪽 위(또는 아래) 메뉴에서 '다른 브라우저로 열기'를 눌러 ${EXT_NAME}에서 열어 주세요.`}
 async function initAuth(){
   if(IN_CLAUDE){readings=store.get(RKEY,{});return ready()}
+  showInappNote();
   // 로그인은 필수: 설정을 못 읽으면 앱을 열지 않고 이유를 보여 준다
   let cfg=null;try{const r=await fetch("api/config",{cache:"no-store"});if(r.ok)cfg=await r.json()}catch(e){}
   diag("config: "+(cfg?JSON.stringify({url:cfg.url,key:cfg.key?cfg.key.slice(0,15)+"…"+cfg.key.slice(-4)+" ("+cfg.key.length+"자)":null,providers:cfg.providers,error:cfg.error,missing:cfg.missing}):"불러오지 못함"));
@@ -1201,7 +1220,8 @@ async function cloudPush(){
   if(AUTH.user&&AUTH.user.id===uid)Object.assign(AUTH.synced,js);setSync("");return true}
 addEventListener("online",cloudSave);
 // 로그인 주소를 먼저 받아서 직접 이동한다. 어디서 막혀도 이유를 화면에 보여 준다.
-async function signIn(provider,label){const m=$("gateMsg");m.textContent=label+"(으)로 이동하고 있어요…";
+async function signIn(provider,label){const m=$("gateMsg");
+  if(provider==="google"&&INAPP){m.textContent=`Google은 앱 안 브라우저에서 로그인을 막아요. ${EXT_NAME}에서 열어 Google로 로그인해 주세요.`+(INAPP==="kakao"?" 잠시 후 "+EXT_NAME+"로 이동해요.":"");if(INAPP==="kakao")setTimeout(openExternal,900);return}m.textContent=label+"(으)로 이동하고 있어요…";
   const btns=[$("googleBtn"),$("kakaoBtn")];btns.forEach(b=>b.disabled=true);
   try{
     const r=await Promise.race([
