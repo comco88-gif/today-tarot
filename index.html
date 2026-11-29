@@ -219,6 +219,7 @@ textarea:focus{outline:none;border-color:var(--gold)}
 .btn.kakao{background:#FEE500;color:#191919;border-color:#FEE500;font-weight:700}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .note{color:var(--muted);font-size:.76rem;margin-top:16px;line-height:1.6}
+.limit{margin:10px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,138,91,.45);background:rgba(255,138,91,.08);color:var(--ivory);font-size:.88rem;line-height:1.6}
 
 /* ---------- Menu ---------- */
 .menu{position:fixed;z-index:20;top:0;right:0;bottom:0;width:min(420px,100%);border-radius:26px 0 0 26px;border-right:0;
@@ -736,7 +737,8 @@ function template(rec){
   return out.map(([h,ps])=>`[${h}]\n`+ps.join("\n")).join("\n\n");
 }
 function renderText(txt){return txt.split(/\n+/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^\[(.+?)\]\s*(.*)$/);return m?`<h3>${esc(m[1])}</h3>`+(m[2]?`<p>${esc(m[2])}</p>`:""):`<p>${esc(l)}</p>`}).join("")}
-let aiOff=false,samplePromise=null;
+let aiOff=false,aiOffWhy="",samplePromise=null,aiLimit=3;
+const limitMsg=()=>`오늘 AI 풀이 ${aiLimit}회를 모두 사용해서 AI 풀이는 적용되지 않습니다. 내일 다시 이용해 주세요.`;
 function aiReading(rec,onText){return aiStream({topic:rec.topic,type:rec.type,question:rec.question,date:rec.date,cards:rec.cards},buildPrompt,onText)}
 // 서버(/api/reading)에서 글을 스트리밍으로 받는다. payload.mode로 풀이·추가 질문·주간 돌아보기를 고른다.
 async function aiStream(payload,promptFn,onText){
@@ -747,7 +749,7 @@ async function aiStream(payload,promptFn,onText){
   let r;try{const tok=await authToken();
   r=await fetch("api/reading",{method:"POST",headers:{"Content-Type":"application/json",...(tok?{Authorization:"Bearer "+tok}:{})},body:JSON.stringify(payload),signal:AbortSignal.timeout(95000)})}
   catch(e){throw netErr(e)}
-  if(!r.ok||!r.body){const j=await r.json().catch(()=>({}));throw {code:j.error||r.status}}
+  if(!r.ok||!r.body){const j=await r.json().catch(()=>({}));if(j.limit)aiLimit=j.limit;throw {code:j.error||r.status}}
   // 서버는 NDJSON으로 보낸다: {"t":"글 조각"} … {"done":true} 또는 {"error":"코드"}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf="",text="",done=false;
   try{for(;;){const {value,done:end}=await rd.read();if(end)break;buf+=dec.decode(value,{stream:true});let i;
@@ -975,12 +977,15 @@ async function showReading(rec){
    <p class="note">이 결과는 ${t.weekly?"이번 주":"오늘 자정(한국 시간)"}까지 그대로예요. 재미와 자기성찰을 위한 콘텐츠예요. AI 풀이를 만들 때 카드와 적은 질문이 AI 서비스로 전송돼요.</p>`;
   const paint=(body,src)=>{if(curRec!==rec)return;el.innerHTML=head+`<p class="src">${src}</p><div id="rbody" class="rbody">${body}</div>`+(rec.src==="ai"&&rec.reading?`<section class="fu" id="fu" aria-label="한 가지 더 묻기"></section>`:"")+tail();wireActions(rec);renderFollowup(rec)};
   if(rec.reading){
+    if(rec.src!=="ai"&&aiOffWhy==="daily_limit")return paint(`<p class="limit" role="status">${esc(limitMsg())}</p>`+renderText(rec.reading),"기본 풀이 (오늘 AI 횟수를 모두 사용했어요)");
     if(rec.src==="ai"||aiOff)return paint(renderText(rec.reading),rec.src==="ai"?"AI가 쓴 풀이":"기본 풀이");
     // 예전에 AI가 실패해서 기본 풀이가 저장된 경우: AI 풀이를 다시 받을 수 있게 한다
     paint(`<div class="btnrow"><button class="btn primary" id="retryAi">AI 풀이 받기</button></div>`+renderText(rec.reading),"기본 풀이");
     const rb=$("retryAi");if(rb)rb.onclick=()=>{rec.reading=null;rec.src=null;showReading(rec)};return}
   const fallback=note=>{rec.reading=template(rec);rec.src="tpl";save();paint(renderText(rec.reading),"기본 풀이"+(note||""))};
-  if(aiOff)return fallback();
+  // 오늘 AI 횟수를 다 쓴 경우: 안내를 분명히 보여 주고 기본 풀이를 덧붙인다
+  const limitPaint=()=>{rec.reading=template(rec);rec.src="tpl";save();paint(`<p class="limit" role="status">${esc(limitMsg())}</p>`+renderText(rec.reading),"기본 풀이 (오늘 AI 횟수를 모두 사용했어요)")};
+  if(aiOff)return aiOffWhy==="daily_limit"?limitPaint():fallback();
   paint('<p class="hint">카드를 읽고 있어요…</p>',"AI가 쓴 풀이");
   try{const text=await aiReading(rec,tx=>{const b=$("rbody");if(b&&curRec===rec)b.innerHTML=renderText(tx)});rec.reading=text;rec.src="ai";save();paint(renderText(text),"AI가 쓴 풀이")}
   catch(e){const c=e&&e.code;
@@ -989,11 +994,12 @@ async function showReading(rec){
       const rb=$("retryAi");if(rb)rb.onclick=()=>showReading(rec);return}
     if(c==="login"||c===401){showGate("로그인이 만료됐어요. 다시 로그인해 주세요.");return}
     if(c==="login_unavailable"){fallback(" (AI 풀이 준비 중이라 기본 풀이로 보여드려요)");return}
+    if(c==="daily_limit"){aiOff=true;aiOffWhy="daily_limit";return limitPaint()}
     if(c==="no_key"||c==="bad_key"||c==="no_access"||c==="no_model"||c===404||c==="no_ai"||c==="not_granted")aiOff=true;
     fallback(c==="no_key"?" (AI 연결을 준비하고 있어 기본 풀이로 보여드려요 · no_key)":c==="bad_key"?" (AI 키 확인이 필요해 기본 풀이로 보여드려요 · bad_key)":c==="no_access"||c==="no_model"?" (AI 설정 확인이 필요해 기본 풀이로 보여드려요 · "+c+")":c==="daily_limit"?" (오늘 AI 풀이 횟수를 다 써서 기본 풀이로 보여드려요)":c==="rate_limited"||c===429?" (오늘 AI 풀이 한도를 넘어 기본 풀이로 보여드려요)":" (AI 연결에 문제가 있어 기본 풀이로 보여드려요"+(c?" · "+c:"")+")")}
 }
 // ---------- 한 가지 더 묻기 (AI 풀이 뒤, 한 풀이에 FOLLOWUP_MAX번) ----------
-const FU_ERR={daily_limit:"오늘 AI 횟수를 다 썼어요. 내일 다시 물어봐 주세요.",rate_limited:"지금 AI 사용량이 많아요. 잠시 후 다시 시도해 주세요.",busy:"AI가 바빠요. 잠시 후 다시 시도해 주세요.",timeout:"답이 늦어지고 있어요. 다시 시도해 주세요.",network:"인터넷 연결을 확인해 주세요.",refused:"이 질문에는 답하기 어려워요. 다르게 물어봐 주세요."};
+const FU_ERR={get daily_limit(){return limitMsg()},rate_limited:"지금 AI 사용량이 많아요. 잠시 후 다시 시도해 주세요.",busy:"AI가 바빠요. 잠시 후 다시 시도해 주세요.",timeout:"답이 늦어지고 있어요. 다시 시도해 주세요.",network:"인터넷 연결을 확인해 주세요.",refused:"이 질문에는 답하기 어려워요. 다르게 물어봐 주세요."};
 function renderFollowup(rec,busy){const box=$("fu");if(!box)return;const list=rec.followups||[],left=FOLLOWUP_MAX-list.length;
   box.innerHTML=`<h3 class="fu-t">한 가지 더 묻기</h3>`+list.map(f=>`<div class="fu-qa"><p class="fu-q">${esc(f.q)}</p><div class="rbody">${renderText(f.a)}</div></div>`).join("")+
     (left>0?`<div class="fu-ask"><textarea id="fuIn" maxlength="200" rows="2" placeholder="${list.length?"하나 더 궁금한 게 있나요?":"예: 그럼 언제쯤 먼저 연락해 보는 게 좋을까요?"}" aria-label="추가 질문"${busy?" disabled":""}></textarea>

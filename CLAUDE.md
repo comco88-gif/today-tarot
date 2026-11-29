@@ -4,7 +4,7 @@
 
 ## 수정할 때 지킬 규칙
 1. **카드 데이터·유형·위치 설명·카드 조합은 두 곳에 있다**: `index.html`의 `<script>` 앞부분(`CARDS`, `TOPICS`, `POS`, `COMBOS`, `NO_CARDS`, `validate`, `buildPrompt` 등)과 `api/_lib.js`. 하나를 고치면 반드시 다른 쪽도 똑같이 고친다.
-2. **화면을 바꾸면 `sw.js`의 캐시 버전(현재 `tarot-v24`)을 올린다** (tarot-v5, v6 …). index.html·카드 이미지·폰트·아이콘 변경 모두 해당.
+2. **화면을 바꾸면 `sw.js`의 캐시 버전(현재 `tarot-v25`)을 올린다** (tarot-v5, v6 …). index.html·카드 이미지·폰트·아이콘 변경 모두 해당.
 3. **API 키는 절대 코드나 저장소에 넣지 않는다.** `ANTHROPIC_API_KEY`는 Vercel 환경변수로만 쓴다. Supabase는 공개용 anon(publishable) 키만 쓰고 service_role(secret) 키는 절대 쓰지 않는다. `.env` 파일은 커밋하지 않는다(.gitignore에 있음).
 4. **카드 그림은 두 덱만 쓴다.** `cards/`는 1909년 라이더-웨이트 원판(퍼블릭 도메인), `cards-char/`는 그 원판을 바탕으로 Gemini로 새로 그린 캐릭터 덱(앱에 보이는 그림). 이후 재채색판·현대 복각판 등 저작권이 있을 수 있는 그림은 쓰지 않는다.
 
@@ -41,7 +41,7 @@
 - 기록은 `readings` 표(user_id, key, data)에 계정별로 저장, RLS로 본인만 접근. 브라우저는 `localStorage`의 `tarot2-readings:<사용자ID>`에도 사본을 둔다.
 - 카드 기록이 아닌 것(주간 돌아보기 `~weekly|월요일날짜`)은 key가 `~`로 시작하고 메모리의 `extras`, localStorage `…~x`에 따로 둔다(readings를 도는 코드에 섞이지 않게).
 - ☰ 메뉴 "나의 기록": 연속 기록 배지(3·7·14·30·50·100일), 일기 달력(날짜를 누르면 그날 기록만), 주간 돌아보기, 지난 풀이. 질문 입력칸 아래 주제별 예시(`Q_EX`, ○ 자리를 바로 고치게 선택).
-- `/api/reading`은 Supabase 함수 `use_ai_quota`로 로그인 확인과 하루 횟수(`AI_DAILY_LIMIT`, 기본 5 · 풀이·추가 질문·주간 돌아보기 합산. 비용 관리를 위해 테스트 기간엔 낮게 둔다)를 한 번에 확인한다.
+- `/api/reading`은 Supabase 함수 `use_ai_quota`로 로그인 확인과 하루 횟수(`AI_DAILY_LIMIT`, 기본 3 · 풀이·추가 질문·주간 돌아보기 합산. 비용 관리를 위해 테스트 기간엔 낮게 둔다)를 한 번에 확인한다.
 - 회원 탈퇴: 설정 → 회원 탈퇴 → Supabase 함수 `delete_my_account`.
 - 표나 함수를 바꾸면 `supabase/schema.sql`도 같이 고친다(여러 번 실행해도 안전하게).
 - 수집 항목·위탁 업체(Supabase·Vercel·Anthropic·Google·카카오)가 바뀌면 `privacy.html`도 같이 고친다. 카카오 문구는 privacy.html·terms.html·☰ 메뉴 안내에 들어가 있다(카카오 버튼은 `LOGIN_PROVIDERS=google,kakao`일 때만 보인다). 카카오를 빼면 이 문구도 같이 뺀다.
