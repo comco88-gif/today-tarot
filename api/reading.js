@@ -39,7 +39,9 @@ async function checkLogin(req) {
 // 값에 따옴표·공백·"ANTHROPIC_API_KEY=" 같은 글자가 붙어 있어도 키 부분(sk-ant-…)만 쓴다.
 export const anthropicKey = () => { const v = String(process.env.ANTHROPIC_API_KEY || "").replace(/[^\x21-\x7E]/g, ""); const m = v.match(/sk-ant-[A-Za-z0-9]+-[A-Za-z0-9_-]+/); return m ? m[0] : v.replace(/^["'`]+|["'`]+$/g, ""); };
 const API_KEY = anthropicKey();
-const client = API_KEY ? new Anthropic({ apiKey: API_KEY, maxRetries: 1 }) : null;
+// 다른 환경변수(ANTHROPIC_BASE_URL·ANTHROPIC_AUTH_TOKEN 등)가 끼어들지 않게 주소와 인증을 고정한다.
+export const makeClient = (opts = {}) => new Anthropic({ apiKey: API_KEY, authToken: null, baseURL: process.env.ANTHROPIC_TEST_BASE_URL || "https://api.anthropic.com", ...opts });
+const client = API_KEY ? makeClient({ maxRetries: 1 }) : null;
 
 function errorCode(e) {
   if (e instanceof Anthropic.AuthenticationError) return "bad_key";     // 키가 틀렸거나 지워짐 (sk-ant-api03-… 이어야 함)
